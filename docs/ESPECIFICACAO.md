@@ -164,7 +164,7 @@ jh_meta(k text pk, v bigint not null default 0)   -- linha 'version'
 
 - `ANTHROPIC_API_KEY` ausente → 503 `{code:'unavailable'}` (o frontend mostra "lance manualmente").
 - Limites: até 4 imagens; `media_type` ∈ image/jpeg|png|webp|gif; cada `data` ≤ 5 MB base64;
-  `prompt` string ≤ 20 000 caracteres.
+  `prompt` string ≤ 60 000 caracteres (texto do PDF da nota + lista de insumos).
 - SDK oficial `@anthropic-ai/sdk`, modelo `process.env.ANTHROPIC_MODEL || 'claude-opus-5-5'`,
   `client.beta.messages.create({ model, max_tokens: 16000, betas:['server-side-fallback-2026-07-01'],
   fallbacks:'default', output_config:{effort:'medium'}, messages:[{role:'user', content:[...imagens,

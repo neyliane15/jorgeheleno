@@ -138,6 +138,18 @@ modelo. Para levar as suas alterações:
 
 ---
 
+## Lançar nota fiscal: foto, XML ou PDF
+
+Na aba **Notas fiscais** (ou no botão **📷 Nota fiscal**), há três formas de lançar:
+
+| Forma | Precisa da chave da Anthropic? | Observação |
+|---|---|---|
+| 📄 **XML da NF-e** | **Não** (lido no próprio navegador, sem custo) | É a mais precisa. O fornecedor envia o `.xml` por e-mail junto com a nota. Já desconta descontos por item e associa os itens aos insumos pelo nome. |
+| 📑 **PDF da nota (DANFE)** | Sim | O texto do PDF vai para a IA. PDF escaneado (só imagem) é lido como foto. |
+| 📷 **Foto** | Sim | Até 4 fotos por vez. |
+
+Em todos os casos, você confere item por item e escolhe o insumo antes de clicar em **Aplicar preços**.
+
 ## Manutenção do dia a dia
 
 | Situação | O que fazer |

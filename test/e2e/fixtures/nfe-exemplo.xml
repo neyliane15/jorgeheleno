@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00"><NFe><infNFe Id="NFe1" versao="4.00">
+<ide><dhEmi>2026-12-05T10:30:00-03:00</dhEmi></ide>
+<emit><xNome>LATICINIOS SERRA LTDA</xNome><xFant>Laticínios Serra</xFant></emit>
+<det nItem="1"><prod><xProd>QUEIJO MUSSARELA FATIADA</xProd><uCom>KG</uCom><qCom>5.0000</qCom><vUnCom>58.9000000000</vUnCom><vProd>294.50</vProd></prod></det>
+<det nItem="2"><prod><xProd>QJ PARMESAO RALADO 1KG</xProd><uCom>UN</uCom><qCom>2.0000</qCom><vUnCom>99.0000000000</vUnCom><vProd>198.00</vProd><vDesc>8.00</vDesc></prod></det>
+<det nItem="3"><prod><xProd>AZEITE EXTRA VIRGEM 500ML</xProd><uCom>UN</uCom><qCom>6.0000</qCom><vUnCom>21.5000000000</vUnCom><vProd>129.00</vProd></prod></det>
+<det nItem="4"><prod><xProd>DETERGENTE NEUTRO</xProd><uCom>UN</uCom><qCom>3</qCom><vUnCom>2.99</vUnCom><vProd>8.97</vProd></prod></det>
+</infNFe></NFe></nfeProc>

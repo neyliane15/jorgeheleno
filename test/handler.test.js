@@ -436,7 +436,7 @@ describe('nota', () => {
     const bad = [
       { prompt: '' },
       { prompt: 5 },
-      { prompt: 'x'.repeat(20001) },
+      { prompt: 'x'.repeat(60001) },
       { prompt: 'x', images: 'a' },
       { prompt: 'x', images: [img, img, img, img, img] },
       { prompt: 'x', images: [{ media_type: 'application/pdf', data: 'AAAA' }] },
@@ -450,7 +450,7 @@ describe('nota', () => {
     }
     const big = await call({ op: 'nota', prompt: 'x', images: [{ media_type: 'image/png', data: 'A'.repeat(5 * 1024 * 1024 + 4) }] }, cli.token);
     assert.equal(big.status, 413);
-    const ok4 = await call({ op: 'nota', prompt: 'x'.repeat(20000), images: [img, img, img, img] }, cli.token);
+    const ok4 = await call({ op: 'nota', prompt: 'x'.repeat(60000), images: [img, img, img, img] }, cli.token);
     assert.equal(ok4.status, 200);
   });
 
