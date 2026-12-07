@@ -461,3 +461,11 @@ describe('nota', () => {
     assert.equal(r.body.code, 'bad_ai_output');
   });
 });
+
+import { parseAdmins as _pa } from '../lib/handler.js';
+import { test as _t } from 'node:test';
+import _assert from 'node:assert/strict';
+_t('parseAdmins tolera ; espaços, quebras de linha, aspas e maiúsculas', () => {
+  _assert.deepEqual(_pa(' "Luiscastellar.lc@outlook.com"; jorginhocenchef@gmail.com\n x@y.com ,'),
+    ['luiscastellar.lc@outlook.com', 'jorginhocenchef@gmail.com', 'x@y.com']);
+});
