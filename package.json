@@ -1,0 +1,17 @@
+{
+  "name": "jorgeheleno-fichas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Backend (Vercel + Supabase + Claude) do app Jorge Heleno · Fichas Técnicas",
+  "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
+    "@supabase/supabase-js": "^2.120.0"
+  }
+}
