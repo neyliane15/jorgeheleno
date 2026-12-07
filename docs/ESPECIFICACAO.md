@@ -110,6 +110,11 @@ Outras regras:
 - `value` de `set`/`update` precisa ser objeto JSON (não array/null). Tamanho máx. 2 MB serializado.
 - Comparação de e-mail sempre em minúsculas e sem espaços.
 - `set` em coleção, `update` em coleção, `del` em coleção → 400.
+- **Saneamento de `clients/<id>.log`** (achado R1 da revisão — o frontend interpola `x.nw` sem escape
+  no painel do admin): cada item fica só com `k,f,d,w,wn` (strings ≤ 200) e `old,nw,t` (números
+  finitos, senão 0); não-objetos são descartados; mantêm-se os 80 últimos.
+- **Privacidade de `shared.to`** (R2): para clientes, `to` volta reduzido a `"todos"` e/ou o próprio e-mail.
+- **Cadastro** (R3): só e-mails ASCII; se o e-mail normalizado pelo Supabase for de admin, recusa.
 
 ## 4. Autenticação e sessão
 

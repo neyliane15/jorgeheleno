@@ -29,11 +29,12 @@ automática de nota fiscal, também de uma chave da **API da Anthropic** (opcion
 1. Menu **Authentication** → **Sign In / Providers** (ou **Providers**) → **Email**:
    - Deixe **Enable Email provider** ligado.
    - Não é preciso exigir confirmação de e-mail: o servidor já cria as contas confirmadas.
-2. (Recomendado) **Authentication → Sign In / Providers**: desligue **Allow new users to sign up**.
+2. (**Obrigatório por segurança**) **Authentication → Sign In / Providers**: desligue **Allow new users to sign up**.
+   Sem isso, alguém poderia criar diretamente no Supabase uma conta com o e-mail de um admin que ainda não exista.
    Isso só bloqueia cadastros feitos *direto* no Supabase. O cadastro pelo app continua
    funcionando, porque o servidor cria as contas com a chave secreta.
 
-### 1.4 Criar os administradores
+### 1.4 Criar os administradores (antes do deploy na Vercel)
 Por segurança, o app **não deixa ninguém se cadastrar com e-mail de administrador**: os admins
 são criados aqui.
 1. **Authentication → Users → Add user → Create new user**.
@@ -130,7 +131,9 @@ modelo. Para levar as suas alterações:
 | Esqueceram a senha | Supabase → Authentication → Users → ⋮ no usuário → *Send password recovery*, ou apague e recrie |
 | Novo administrador | Crie o usuário no Supabase (1.4) **e** adicione o e-mail em `ADMIN_EMAILS` na Vercel → depois Deployments → ⋮ → **Redeploy** |
 | Bloquear novos cadastros | `ALLOW_SIGNUP=false` na Vercel + Redeploy |
-| Expulsar alguém | Supabase → Users → apague o usuário: as sessões dele são apagadas junto |
+| Expulsar alguém | Supabase → Users → apague o usuário: as sessões dele são apagadas junto. (Só trocar a senha ou banir **não** derruba quem já está logado: nesse caso rode no SQL Editor `delete from jh_sessions where email = 'pessoa@exemplo.com';`) |
+| Limitar gasto com a IA | console.anthropic.com → Limits: defina um teto mensal. Depois que os clientes se cadastrarem, use `ALLOW_SIGNUP=false` |
+| Tentativas de login | Supabase → Authentication → Rate Limits: como todo login passa pelo servidor da Vercel, aumente o limite de sign-in se muitos usuários forem bloqueados ao mesmo tempo |
 | Ver erros | Vercel → projeto → **Logs** |
 | Backup | Supabase → Database → Backups (planos pagos), ou SQL Editor: `select * from jh_docs` → Export CSV |
 

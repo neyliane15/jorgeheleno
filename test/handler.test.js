@@ -121,6 +121,20 @@ describe('auth e sessão', () => {
     assert.equal(r.body.code, 'signup-disabled');
   });
 
+  test('cadastro: e-mail não-ASCII recusado; e-mail admin devolvido pelo auth não abre sessão', async () => {
+    const { deps, call } = await setup();
+    // "İ" (U+0130): em JS vira "i̇", no Go do Supabase Auth vira "i" → "admin@jh.com" seria admin.
+    const r = await call({ op: 'register', email: 'adm\u0130n@jh.com', password: 'abcdef' });
+    assert.equal(r.status, 400);
+    assert.equal(r.body.code, 'INVALID_EMAIL');
+    // auth que normaliza para o e-mail do admin (simula o comportamento do Go)
+    deps.auth.createUser = async () => ({ uid: 'u-x', email: ADM });
+    const r2 = await call({ op: 'register', email: 'qualquer@x.com', password: 'abcdef' });
+    assert.equal(r2.status, 400);
+    assert.equal(r2.body.code, 'EMAIL_EXISTS');
+    assert.ok(![...deps.store.sessions.values()].some((s) => s.userId === 'u-x'));
+  });
+
   test('TOO_MANY_ATTEMPTS do auth é repassado', async () => {
     const deps = createFakeDeps({ env: { ADMIN_EMAILS: ADM } });
     deps.auth.signIn = async () => {
@@ -269,7 +283,7 @@ describe('matriz de autorização (§3)', () => {
     assert.equal(deps.store.docs.get(p).ownerId, cli.uid);
     await ok({ op: 'update', path: p, value: { email: 'falso2@x.com', t: 2 } }, cli.token);
     assert.deepEqual((await ok({ op: 'get', path: p }, cli.token)).value, {
-      email: 'cliente@mail.com', prices: { Arroz: { p: 5, t: 1 } }, log: [1], t: 2,
+      email: 'cliente@mail.com', prices: { Arroz: { p: 5, t: 1 } }, log: [], t: 2, // item não-objeto descartado
     });
     // admin lê doc e coleção
     assert.equal((await ok({ op: 'get', path: p }, adm.token)).value.t, 2);
@@ -298,6 +312,32 @@ describe('matriz de autorização (§3)', () => {
     assert.equal(deps.store.docs.has('clients/' + cli2.uid), false);
     await ok({ op: 'del', path: p }, adm.token);
     assert.equal(deps.store.docs.has(p), false);
+  });
+
+  test('clients: log saneado (XSS em "Atividade ao vivo" e e-mail falso)', async () => {
+    const { ok, adm, cli } = await setup();
+    const p = 'clients/' + cli.uid;
+    const evil = '1"><img src=x onerror=alert(1)>';
+    const good = { k: 'Arroz', old: 5, nw: 6.5, f: 'Forn', d: '2026-01-02', t: 1700000000000, w: 'main', wn: 'Cardápio' };
+    const log = [good, { ...good, nw: evil, old: '7', t: 'x', e: 'admin@falso.com', extra: { a: 1 }, k: { o: 1 } }, 'lixo', null];
+    await ok({ op: 'set', path: p, value: { prices: {}, log, t: 1 } }, cli.token);
+    const v = (await ok({ op: 'get', path: p }, adm.token)).value;
+    assert.deepEqual(v.log[0], good);
+    assert.deepEqual(v.log[1], { k: '', f: 'Forn', d: '2026-01-02', w: 'main', wn: 'Cardápio', old: 7, nw: 0, t: 0 });
+    assert.equal(v.log.length, 2);
+    // update com log também é saneado; no máximo 80 itens (os últimos)
+    await ok({ op: 'update', path: p, value: { log: Array.from({ length: 100 }, (_, i) => ({ ...good, t: i })) } }, cli.token);
+    const v2 = (await ok({ op: 'get', path: p }, adm.token)).value;
+    assert.equal(v2.log.length, 80);
+    assert.equal(v2.log[0].t, 20);
+  });
+
+  test('shared: cliente não vê os e-mails dos outros destinatários', async () => {
+    const { ok, adm, cli } = await setup();
+    await ok({ op: 'set', path: 'shared/w1', value: { name: 'P', to: ['outro@x.com', 'Cliente@Mail.com', 'todos'], data: '{}', t: 1 } }, adm.token);
+    assert.deepEqual((await ok({ op: 'get', path: 'shared/w1' }, cli.token)).value.to, ['cliente@mail.com', 'todos']);
+    assert.deepEqual((await ok({ op: 'get', path: 'shared' }, cli.token)).value.w1.to, ['cliente@mail.com', 'todos']);
+    assert.deepEqual((await ok({ op: 'get', path: 'shared/w1' }, adm.token)).value.to, ['outro@x.com', 'Cliente@Mail.com', 'todos']);
   });
 
   test('set substitui; update faz merge raso e cria', async () => {
