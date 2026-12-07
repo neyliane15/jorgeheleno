@@ -620,9 +620,26 @@ function parseNFe(t){const x=new DOMParser().parseFromString(String(t).replace(/
 const g=(el,n)=>{const e=el&&el.getElementsByTagName(n)[0];return e?e.textContent.trim():''},dets=[...x.getElementsByTagName('det')];if(!dets.length)throw new Error('nfe');
 const em=x.getElementsByTagName('emit')[0];
 return{fornecedor:em?(g(em,'xFant')||g(em,'xNome')):'',data:(g(x,'dhEmi')||g(x,'dEmi')).slice(0,10)||null,itens:dets.map(d=>{const p=d.getElementsByTagName('prod')[0]||d,q=parseFloat(g(p,'qCom'))||0,vt=parseFloat(g(p,'vProd'))||0,ds=parseFloat(g(p,'vDesc'))||0,vu=ds>0&&q>0?(vt-ds)/q:(parseFloat(g(p,'vUnCom'))||0);return{descricao:g(p,'xProd'),quantidade:q,unidade:NUN(g(p,'uCom')),valor_unitario:vu,valor_total:vt-ds}})}}
+/* Leitura local do PDF da nota (sem IA): linhas de item do DANFE (NF-e) e do cupom NFC-e. Cada linha só é aceita se quantidade × valor unitário ≈ valor total. */
+const brn=v=>{v=String(v||'').trim();return parseFloat(v.includes(',')?v.replace(/\./g,'').replace(',','.'):v)};
+function parseDanfe(L){const it=[],N='(\\d[\\d.]*,\\d+|\\d+)';
+const RD=new RegExp('^(?:\\d[\\w./-]*\\s+)?(.+?)\\s+\\d{8}\\s+\\d{3,4}\\s+\\d{4}\\s+([A-Za-z]{1,6}\\.?)\\s+'+N+'\\s+'+N+'\\s+'+N),
+RC=new RegExp('^\\d{1,3}\\s+\\d{3,14}\\s+(.+?)\\s+'+N+'\\s*([A-Za-z]{1,6})\\s*[xX]\\s*'+N+'\\s+'+N);
+const ok=(q,u,t)=>q>0&&u>0&&t>0&&Math.abs(q*u-t)<=Math.max(0.05,t*0.02);
+const ST=/DADOS ADICIONAIS|C[ÁA]LCULO D|VALOR TOTAL|TRANSPORTADOR|INFORMA[ÇC][ÕO]ES|QTD\.? TOTAL|^TOTAL|PROTOCOLO|CHAVE DE ACESSO/i,isIt=l=>RD.test(l)||RC.test(l);
+for(let i=0;i<L.length;i++){const l=L[i];let m=l.match(RD),r=null;
+if(m){const q=brn(m[3]),u=brn(m[4]),t=brn(m[5]);if(ok(q,u,t))r={descricao:m[1].trim(),quantidade:q,unidade:NUN(m[2]),valor_unitario:u,valor_total:t}}
+if(!r&&(m=l.match(RC))){const q=brn(m[2]),u=brn(m[4]),t=brn(m[5]);if(ok(q,u,t))r={descricao:m[1].trim(),quantidade:q,unidade:NUN(m[3]),valor_unitario:u,valor_total:t}}
+if(!r)continue;if(/^\d+$/.test(r.descricao))r.descricao='';
+/* descrição longa quebra em várias linhas: as seguintes (até 3) que não são item nem rodapé completam o nome */
+for(let j=i+1;j<L.length&&j<=i+3;j++){const n=L[j];if(isIt(n)||ST.test(n)||n.length>70||/\d{8}/.test(n))break;r.descricao=(r.descricao+' '+n).trim()}
+it.push(r)}
+const all=L.join('\n'),dm=all.match(/EMISS[ÃA]O[^\d]{0,40}(\d{2})\/(\d{2})\/(\d{4})/i)||all.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+const fi=L.findIndex(l=>/IDENTIFICA[ÇC][ÃA]O DO EMITENTE|^RECEBEMOS DE/i.test(l));let fo='';if(fi>=0){const r=L[fi].match(/RECEBEMOS DE\s+(.+?)\s+OS PRODUTOS/i);fo=r?r[1]:(L[fi+1]||'')}
+return{fornecedor:fo.slice(0,80),data:dm?`${dm[3]}-${dm[2]}-${dm[1]}`:null,itens:it}}
 async function pdfImgs(f){const lib=await pdfLib(),doc=await lib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise,out=[];for(let i=1;i<=Math.min(4,doc.numPages);i++){const pg=await doc.getPage(i),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:Math.min(2.5,1600/Math.max(v0.width,v0.height))}),c=document.createElement('canvas');c.width=Math.round(v.width);c.height=Math.round(v.height);await pg.render({canvasContext:c.getContext('2d'),viewport:v}).promise;out.push(await new Promise(r=>c.toBlob(r,'image/jpeg',.85)))}return out}
 function notaDlg(){const m=document.createElement('div');m.className='md';
-m.innerHTML=`<div class="mb" style="max-width:640px"><h3>🧾 Nota fiscal</h3><p class="note" style="margin:0 0 8px">Fotografe a nota, ou importe o XML da NF-e ou o PDF da nota. Os preços dos insumos são atualizados depois da sua conferência.</p><label>📷 Foto da nota</label><input id="nf" type="file" accept="image/*" capture="environment" multiple><label>📄 XML da NF-e (mais preciso, não usa IA)</label><input id="nfx" type="file" accept=".xml,text/xml,application/xml" multiple><label>📑 PDF da nota (DANFE)</label><input id="nfp" type="file" accept="application/pdf,.pdf"><div id="ns" class="note" style="font-style:normal"></div><div id="nr" class="tw"></div><div class="acts"><button class="gh" id="na">+ Linha manual</button></div><div class="ma"><button class="gh" id="nx">Fechar</button><button class="btn2" id="no" disabled>Aplicar preços</button></div></div>`;
+m.innerHTML=`<div class="mb" style="max-width:640px"><h3>🧾 Nota fiscal</h3><p class="note" style="margin:0 0 8px">Fotografe a nota, ou importe o XML da NF-e ou o PDF da nota. Os preços dos insumos são atualizados depois da sua conferência.</p><label>📷 Foto da nota</label><input id="nf" type="file" accept="image/*" capture="environment" multiple><label>📄 XML da NF-e (mais preciso, não usa IA)</label><input id="nfx" type="file" accept=".xml,text/xml,application/xml" multiple><label>📑 PDF da nota (DANFE ou cupom NFC-e)</label><input id="nfp" type="file" accept="application/pdf,.pdf"><div id="ns" class="note" style="font-style:normal"></div><div id="nr" class="tw"></div><div class="acts"><button class="gh" id="na">+ Linha manual</button></div><div class="ma"><button class="gh" id="nx">Fechar</button><button class="btn2" id="no" disabled>Aplicar preços</button></div></div>`;
 document.body.append(m);const names=Object.keys(W.ing).filter(k=>!W.ing[k].src).sort((a,b)=>a.localeCompare(b,'pt'));let rows=[],meta={f:'',d:''};
 const st=t=>{m.querySelector('#ns').textContent=t},opt=s=>'<option value="">— ignorar —</option>'+names.map(k=>`<option${k===s?' selected':''}>${esc(k)}</option>`).join(''),bt=()=>{m.querySelector('#no').disabled=!rows.some(r=>r.k&&r.p>0)};
 const draw=()=>{m.querySelector('#nr').innerHTML=rows.length?`<table><tr><th>Item da nota</th><th>Insumo</th><th class="r">R$ atual</th><th class="r">Novo preço</th></tr>${rows.map((r,i)=>{const old=r.k?price(r.k):0,ch=old>0&&r.p>0?(r.p/old-1)*100:0;return`<tr><td>${esc(r.t)}</td><td><select data-ns="${i}">${opt(r.k)}</select></td><td class="r">${r.k?fmt(old):'–'}</td><td class="r"><input type="number" step="any" inputmode="decimal" data-np="${i}" value="${r.p||''}" placeholder="informe">${Math.abs(ch)>40?`<div class="warn">${ch>0?'+':''}${num(ch,0)}%: confira</div>`:''}</td></tr>`}).join('')}</table>`:'';bt()};
@@ -643,8 +660,9 @@ try{const R={fornecedor:'',data:null,itens:[]};for(const f of fs){const n=parseN
 fill(R,'Não encontrei itens neste XML.',1)}
 catch(x){st(x&&x.message==='nfe'?'Este XML não parece ser uma NF-e/NFC-e (não tem itens <det>).':'Não consegui ler este XML. Use o arquivo .xml que o fornecedor envia junto com a nota.')}};
 m.querySelector('#nfp').onchange=async e=>{const f=e.target.files[0];if(!f)return;rows=[];draw();st('Lendo o PDF…');
-try{const sp=await getSample();if(!sp){st('Leitura automática indisponível no momento. Se tiver o XML da NF-e, use-o (não precisa de IA); ou lance manualmente.');return}
-const txt=pdfLines(await readPdf(f)).join('\n').trim();let r;
+try{const L=pdfLines(await readPdf(f)),loc=parseDanfe(L);if(loc.itens.length){fill(loc,'',1);return}
+const sp=await getSample();if(!sp){st('Não encontrei os itens neste PDF sem a leitura por IA (desativada). Use o XML da NF-e ou lance manualmente.');return}
+const txt=L.join('\n').trim();let r;
 if(txt.replace(/\s/g,'').length>=40){st('Lendo a nota fiscal… pode levar alguns segundos.');r=await sp.json(NPROMPT(names,txt.slice(0,40000)),{images:[]})}
 else{st('PDF escaneado: lendo as páginas como imagem… pode levar alguns segundos.');r=await sp.json(NPROMPT(names),{images:await pdfImgs(f)})}
 fill(r,'Não encontrei itens neste PDF. Tente o XML da NF-e ou lance manualmente.')}

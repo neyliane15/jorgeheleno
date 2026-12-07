@@ -145,7 +145,7 @@ Na aba **Notas fiscais** (ou no botão **📷 Nota fiscal**), há três formas d
 | Forma | Precisa da chave da Anthropic? | Observação |
 |---|---|---|
 | 📄 **XML da NF-e** | **Não** (lido no próprio navegador, sem custo) | É a mais precisa. O fornecedor envia o `.xml` por e-mail junto com a nota. Já desconta descontos por item e associa os itens aos insumos pelo nome. |
-| 📑 **PDF da nota (DANFE)** | Sim | O texto do PDF vai para a IA. PDF escaneado (só imagem) é lido como foto. |
+| 📑 **PDF da nota (DANFE ou cupom NFC-e)** | **Não**, para PDFs gerados pelo sistema do fornecedor | Lido no próprio navegador (confere quantidade × preço = total em cada linha). Só se não achar os itens, ou se o PDF for escaneado (imagem), usa a IA, caso a chave esteja cadastrada. |
 | 📷 **Foto** | Sim | Até 4 fotos por vez. |
 
 Em todos os casos, você confere item por item e escolhe o insumo antes de clicar em **Aplicar preços**.
