@@ -9,6 +9,20 @@ automática de nota fiscal, também de uma chave da **API da Anthropic** (opcion
 
 ---
 
+## O que vai para cada lugar
+
+| 🟢 SUPABASE (copiar e colar no SQL Editor) | 🔵 VERCEL (vai pelo GitHub; a Vercel publica sozinha) |
+|---|---|
+| `supabase/migrations/0001_init.sql`: cria tabelas, funções e segurança | `public/index.html`: o app |
+| `supabase/verify.sql`: confere a instalação | `api/jh.js`, `api/config.js`: o servidor |
+| No painel: criar os admins, copiar URL e Secret key | `lib/*.js`: regras, conexão com Supabase e com a IA |
+| | `vercel.json`, `package.json`, `package-lock.json`: configuração |
+| | No painel: Environment Variables (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `ADMIN_EMAILS`, `ANTHROPIC_API_KEY`) |
+
+O resto (`docs/`, `test/`, `.claude/agents/`) é documentação e testes: fica só no GitHub.
+
+---
+
 ## Parte 1 — Supabase (banco de dados e login)
 
 ### 1.1 Criar o projeto
@@ -129,12 +143,13 @@ modelo. Para levar as suas alterações:
 | Situação | O que fazer |
 |---|---|
 | Esqueceram a senha | Supabase → Authentication → Users → ⋮ no usuário → *Send password recovery*, ou apague e recrie |
-| Novo administrador | Crie o usuário no Supabase (1.4) **e** adicione o e-mail em `ADMIN_EMAILS` na Vercel → depois Deployments → ⋮ → **Redeploy** |
+| Novo administrador | **Antes**, procure o e-mail em Supabase → Authentication → Users. Se já existir uma conta que *não foi você* que criou (alguém pode ter se cadastrado pelo app com esse e-mail), apague-a. Depois crie o usuário (1.4) **e** só então adicione o e-mail em `ADMIN_EMAILS` na Vercel → Deployments → ⋮ → **Redeploy**. (Quem estiver em `ADMIN_EMAILS` vira admin com a senha que a conta tiver.) |
 | Bloquear novos cadastros | `ALLOW_SIGNUP=false` na Vercel + Redeploy |
-| Expulsar alguém | Supabase → Users → apague o usuário: as sessões dele são apagadas junto. (Só trocar a senha ou banir **não** derruba quem já está logado: nesse caso rode no SQL Editor `delete from jh_sessions where email = 'pessoa@exemplo.com';`) |
+| Expulsar alguém | Supabase → Users → apague o usuário: as sessões dele são apagadas junto. (Só trocar a senha ou banir **não** derruba quem já está logado: nesse caso rode no SQL Editor `delete from jh_sessions where email = 'pessoa@exemplo.com';`) Tire também o e-mail dele em **Compartilhamentos**; se algum cardápio estiver para `todos` ou o cadastro ainda estiver aberto, ele pode se cadastrar de novo — use `ALLOW_SIGNUP=false` |
 | Limitar gasto com a IA | console.anthropic.com → Limits: defina um teto mensal. Depois que os clientes se cadastrarem, use `ALLOW_SIGNUP=false` |
 | Tentativas de login | Supabase → Authentication → Rate Limits: como todo login passa pelo servidor da Vercel, aumente o limite de sign-in se muitos usuários forem bloqueados ao mesmo tempo |
-| Ver erros | Vercel → projeto → **Logs** |
+| Foto da nota não é lida | Fotos muito grandes ou em formato HEIC (iPhone) podem passar do limite de 4,5 MB da Vercel. Mande menos fotos por vez, use JPEG (iPhone: Ajustes → Câmera → Formatos → *Mais compatível*) ou use **+ Linha manual** |
+| Ver erros | Vercel → projeto → **Logs** (procure também por `ALERTA`) |
 | Backup | Supabase → Database → Backups (planos pagos), ou SQL Editor: `select * from jh_docs` → Export CSV |
 
 ## Rodar os testes (para desenvolvedores)
@@ -157,4 +172,13 @@ Testes do banco (exigem Postgres 16 instalado localmente):
 bash test/sql/run.sh
 ```
 
-O teste ponta a ponta com o frontend real está descrito em `test/e2e/README.md`.
+Teste ponta a ponta com o frontend real (exige o Playwright e o Chromium instalados globalmente:
+`npm i -g playwright && npx playwright install chromium`):
+
+```bash
+NODE_PATH="$(npm root -g)" npm run test:e2e
+```
+
+(`NODE_PATH` faz o `require('playwright')` achar a instalação global; dispensável se já estiver definido.)
+
+Detalhes em `docs/REVISAO.md` (seção "Como rodar o e2e").

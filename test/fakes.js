@@ -105,6 +105,9 @@ export function createFakeAuth({ users = [], minPassword = 6, maxAttempts = Infi
       if (String(password).length < minPassword) throw new ApiError(400, 'WEAK_PASSWORD', 'Senha fraca.');
       return add(email, password);
     },
+    async deleteUser(uid) {
+      for (const [e, u] of byEmail) if (u.uid === uid) byEmail.delete(e);
+    },
     async signIn(email, password) {
       const n = fails.get(email) || 0;
       if (n >= maxAttempts) throw new ApiError(429, 'TOO_MANY_ATTEMPTS_TRY_LATER', 'Muitas tentativas.');

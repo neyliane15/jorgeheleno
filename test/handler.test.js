@@ -135,6 +135,35 @@ describe('auth e sessão', () => {
     assert.ok(![...deps.store.sessions.values()].some((s) => s.userId === 'u-x'));
   });
 
+  test('cadastro: conta criada com e-mail admin é apagada (não pode virar login de admin)', async () => {
+    const { deps, call } = await setup();
+    // simula o auth gravando o e-mail de um admin que ainda não existe no Supabase
+    const ADM3 = 'novo.adm@jh.com';
+    const deps2 = createFakeDeps({ env: { ADMIN_EMAILS: ADM3 } });
+    const real = deps2.auth.createUser.bind(deps2.auth);
+    deps2.auth.createUser = async (e, pw) => real(ADM3, pw);
+    const h = createHandler(deps2);
+    const r = await h({ method: 'POST', body: { op: 'register', email: 'quase@jh.com', password: 'abcdef' } });
+    assert.equal(r.status, 400);
+    assert.equal(r.body.code, 'EMAIL_EXISTS');
+    assert.equal(deps2.auth.users.has(ADM3), false);
+    const l = await h({ method: 'POST', body: { op: 'login', email: ADM3, password: 'abcdef' } });
+    assert.equal(l.status, 400);
+    assert.equal(l.body.code, 'INVALID_LOGIN_CREDENTIALS');
+    // falha ao apagar não abre sessão
+    deps.auth.createUser = async () => ({ uid: 'u-y', email: ADM });
+    deps.auth.deleteUser = async () => { throw new Error('rede'); };
+    const err = console.error;
+    console.error = () => {};
+    try {
+      const r2 = await call({ op: 'register', email: 'outro@x.com', password: 'abcdef' });
+      assert.equal(r2.body.code, 'EMAIL_EXISTS');
+    } finally {
+      console.error = err;
+    }
+    assert.ok(![...deps.store.sessions.values()].some((s) => s.userId === 'u-y'));
+  });
+
   test('TOO_MANY_ATTEMPTS do auth é repassado', async () => {
     const deps = createFakeDeps({ env: { ADMIN_EMAILS: ADM } });
     deps.auth.signIn = async () => {
@@ -330,6 +359,27 @@ describe('matriz de autorização (§3)', () => {
     const v2 = (await ok({ op: 'get', path: p }, adm.token)).value;
     assert.equal(v2.log.length, 80);
     assert.equal(v2.log[0].t, 20);
+  });
+
+  test('clients: só {email, prices, log, t}; prices saneado; "__proto__" descartado; teto de 256 KB', async () => {
+    const { call, ok, adm, cli } = await setup();
+    const p = 'clients/' + cli.uid;
+    const good = { k: 'Arroz', old: 5, nw: 6.5, f: '', d: '', t: 1, w: 'main', wn: 'C' };
+    const prices = JSON.parse('{"Arroz":{"p":"5.5","t":2},"__proto__":{"p":1},"Feijão":3,"Sal":{"p":"<b>","x":1}}');
+    const log = JSON.parse(JSON.stringify([good])).concat(JSON.parse('[{"k":"__proto__","nw":9,"w":"main"}]'));
+    await ok({ op: 'set', path: p, value: { email: 'x@y.com', prices, log, t: '3', lixo: 'x'.repeat(1000), outro: { a: 1 } } }, cli.token);
+    const v = (await ok({ op: 'get', path: p }, adm.token)).value;
+    assert.deepEqual(Object.keys(v).sort(), ['email', 'log', 'prices', 't']);
+    assert.deepEqual(v.prices, { Arroz: { p: 5.5, t: 2 }, Sal: { p: 0, t: 0 } });
+    assert.equal(Object.getPrototypeOf(v.prices), Object.prototype);
+    assert.deepEqual(v.log, [good]);
+    assert.equal(v.t, 3);
+    // doc grande demais (cabe nos 2 MB gerais, não nos 256 KB de clients)
+    const many = {};
+    for (let i = 0; i < 1500; i++) many['insumo-' + i + '-' + 'x'.repeat(150)] = { p: 1, t: 1 };
+    const r = await call({ op: 'set', path: p, value: { prices: many } }, cli.token);
+    assert.equal(r.status, 413);
+    assert.equal(r.body.code, 'too-large');
   });
 
   test('shared: cliente não vê os e-mails dos outros destinatários', async () => {

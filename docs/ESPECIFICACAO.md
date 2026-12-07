@@ -112,9 +112,15 @@ Outras regras:
 - `set` em coleção, `update` em coleção, `del` em coleção → 400.
 - **Saneamento de `clients/<id>.log`** (achado R1 da revisão — o frontend interpola `x.nw` sem escape
   no painel do admin): cada item fica só com `k,f,d,w,wn` (strings ≤ 200) e `old,nw,t` (números
-  finitos, senão 0); não-objetos são descartados; mantêm-se os 80 últimos.
+  finitos, senão 0); não-objetos são descartados; mantêm-se os 80 últimos. Itens com `k == "__proto__"`
+  são descartados (poluição de protótipo no "Adotar no mestre" — revisão do revisor, N1).
+- **Formato de `clients/<id>`** (revisão do revisor, N2): o servidor grava só `{email, prices, log, t}`;
+  `prices` vira `{insumo: {p, t}}` numérico (até 2000 insumos, nome ≤ 200, sem `__proto__`); o doc
+  saneado não pode passar de 256 KB (→ 413 `too-large`). Motivo: o admin baixa a coleção inteira a
+  cada mudança e a resposta da Vercel tem teto de 4,5 MB.
 - **Privacidade de `shared.to`** (R2): para clientes, `to` volta reduzido a `"todos"` e/ou o próprio e-mail.
-- **Cadastro** (R3): só e-mails ASCII; se o e-mail normalizado pelo Supabase for de admin, recusa.
+- **Cadastro** (R3): só e-mails ASCII; se o e-mail normalizado pelo Supabase for de admin, recusa
+  **e apaga a conta recém-criada** (`auth.admin.deleteUser`), senão ela daria login de admin (N3).
 
 ## 4. Autenticação e sessão
 
