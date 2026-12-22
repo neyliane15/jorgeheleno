@@ -390,6 +390,72 @@ describe('matriz de autorização (§3)', () => {
     assert.deepEqual((await ok({ op: 'get', path: 'shared/w1' }, adm.token)).value.to, ['outro@x.com', 'Cliente@Mail.com', 'todos']);
   });
 
+  test('users: cada usuário vê e grava só os seus; admin vê e edita todos', async () => {
+    const { call, ok, adm, cli, cli2 } = await setup();
+    const ws = (name, extra = {}) => JSON.stringify({ id: 'abc1234', name, cmv: 30, ing: { Sal: { u: 'kg', p: 2 } }, dishes: [{ id: 'd1', c: 'Entradas', n: 'Pão', y: '1', nt: '', s: 10, i: [['Sal', 5]] }], cats: ['Entradas'], ...extra });
+    const k1 = `users/${cli.uid}_abc1234`;
+    const k2 = `users/${cli2.uid}_zzz9999`;
+    await ok({ op: 'set', path: k1, value: { data: ws('Do cliente 1'), cid: 'c', by: 'x', t: 5 } }, cli.token);
+    await ok({ op: 'set', path: k2, value: { data: ws('Do cliente 2'), t: 6 } }, cli2.token);
+    // cada um vê só o seu
+    const l1 = (await ok({ op: 'get', path: 'users' }, cli.token)).value;
+    assert.deepEqual(Object.keys(l1), [`${cli.uid}_abc1234`]);
+    assert.equal(l1[`${cli.uid}_abc1234`].email, 'cliente@mail.com');
+    assert.equal(l1[`${cli.uid}_abc1234`].name, 'Do cliente 1');
+    assert.equal((await call({ op: 'get', path: k2 }, cli.token)).status, 403);
+    assert.equal((await call({ op: 'set', path: k2, value: { data: ws('x') } }, cli.token)).status, 403);
+    assert.equal((await call({ op: 'del', path: k2 }, cli.token)).status, 403);
+    // id sem o formato <uid>_<ws> → 400
+    assert.equal((await call({ op: 'set', path: `users/${cli.uid}`, value: { data: ws('x') } }, cli.token)).status, 400);
+    // admin vê todos e edita mantendo o e-mail do dono
+    const la = (await ok({ op: 'get', path: 'users' }, adm.token)).value;
+    assert.equal(Object.keys(la).length, 2);
+    await ok({ op: 'set', path: k1, value: { data: ws('Editado pelo admin'), t: 9 } }, adm.token);
+    const d1 = (await ok({ op: 'get', path: k1 }, cli.token)).value;
+    assert.equal(d1.email, 'cliente@mail.com');
+    assert.equal(d1.name, 'Editado pelo admin');
+    // os cardápios não aparecem na coleção de atividade
+    await ok({ op: 'set', path: `clients/${cli.uid}`, value: { prices: {}, log: [], t: 1 } }, cli.token);
+    assert.deepEqual(Object.keys((await ok({ op: 'get', path: 'clients' }, adm.token)).value), [cli.uid]);
+    // lápide e del
+    await ok({ op: 'set', path: k2, value: { del: true, t: 10, data: 'ignorado' } }, cli2.token);
+    const tomb = (await ok({ op: 'get', path: k2 }, adm.token)).value;
+    assert.equal(tomb.del, true);
+    assert.equal(tomb.data, undefined);
+    await ok({ op: 'del', path: k1 }, adm.token);
+    assert.equal((await ok({ op: 'get', path: k1 }, cli.token)).value, null);
+    assert.equal((await call({ op: 'update', path: k1, value: { data: ws('x') } }, cli.token)).status, 400);
+  });
+
+  test('users: cardápio saneado (ids e números seguros para o HTML do admin)', async () => {
+    const { ok, adm, cli } = await setup();
+    const evil = {
+      id: '"><img src=x onerror=alert(1)>', name: '<b>Meu</b>', cmv: 'x', pp: '"><script>', extra: 1,
+      ing: { __proto__: null, Sal: { u: '"><x>', p: '1"><x>', src: 'a"b' }, ['"><i>']: { u: 'kg', p: 3 } },
+      dishes: [{ id: '"><svg onload=1>', c: 'C', n: 'N', y: 'Y', nt: 'T', s: '"><x>', yg: 'z', pq: '1e3', i: [['Sal', '"><x>'], 'lixo'], z: 1 }, 'lixo'],
+      cats: ['C', { a: 1 }], m: { l: { f: '"><x>', h: 65, zz: 1 }, q: { f: 1 } },
+    };
+    const k = `users/${cli.uid}_abc1234`;
+    await ok({ op: 'set', path: k, value: { data: JSON.stringify(evil) } }, cli.token);
+    const w = JSON.parse((await ok({ op: 'get', path: k }, adm.token)).value.data);
+    assert.match(w.id, /^[A-Za-z0-9_-]+$/);
+    assert.equal(w.name, '<b>Meu</b>'); // texto: o frontend escapa
+    assert.equal(w.cmv, 26);
+    assert.equal(w.pp, 0);
+    assert.equal(w.extra, undefined);
+    assert.deepEqual(w.ing.Sal, { u: 'kg', p: 0 });
+    assert.deepEqual(w.ing['"><i>'], { u: 'kg', p: 3 });
+    assert.equal(w.dishes.length, 1);
+    assert.match(w.dishes[0].id, /^[A-Za-z0-9_-]+$/);
+    assert.equal(w.dishes[0].s, 0);
+    assert.equal(w.dishes[0].yg, 0);
+    assert.equal(w.dishes[0].pq, 1000);
+    assert.deepEqual(w.dishes[0].i, [['Sal', 0]]);
+    assert.equal(w.dishes[0].z, undefined);
+    assert.deepEqual(w.cats, ['C']);
+    assert.deepEqual(w.m, { l: { f: 0, h: 65 } });
+  });
+
   test('set substitui; update faz merge raso e cria', async () => {
     const { ok, adm } = await setup();
     await ok({ op: 'update', path: 'master/novo', value: { a: 1, n: { x: 1, y: 2 } } }, adm.token);

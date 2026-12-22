@@ -55,7 +55,7 @@ O frontend já recusa cadastro de e-mails admin e senhas < 6. O servidor **repet
 
 ### 1.2 Caminhos (`path`)
 
-Regex obrigatória: `^(master|shared|clients)(/[A-Za-z0-9_-]{1,64})?$`.
+Regex obrigatória: `^(master|shared|clients|users)(/[A-Za-z0-9_-]{1,64})?$`.
 Sem barra = coleção; com barra = documento.
 
 Formato dos documentos (gravados pelo frontend):
@@ -63,6 +63,9 @@ Formato dos documentos (gravados pelo frontend):
   `wsId` é `main` ou um id aleatório de 7 caracteres. Cardápio mestre, compartilhado entre admins.
 - `shared/<wsId>`: `{name, owner (e-mail), to: [e-mails ou "todos"], data: "<JSON>", t}`.
 - `clients/<uid>`: `{email, prices: {insumo: {p, t}}, log: [...até 80 itens], t}` — `uid` = id do usuário Supabase.
+- `users/<uid>_<wsId>`: cardápio próprio de um usuário (não admin): `{data: "<JSON do cardápio>", name, cid, by, t, email}`
+  ou lápide `{del:true, cid, by, t, email}`. No banco fica na coleção `clients` (o `_` no id o separa
+  dos docs de atividade), por isso não exige migration nova.
 
 ## 2. Arquitetura
 
@@ -105,8 +108,15 @@ Arquivos:
 | `shared/<id>` | admin; cliente só se visível (senão `{value:null}`) | admin. No `set`, o servidor força `owner` = e-mail da sessão | admin |
 | `clients` (coleção) | admin | – (400) | – (400) |
 | `clients/<id>` | admin ou `id == uid` | só `id == uid`; servidor força `email` = e-mail da sessão | admin ou `id == uid` |
+| `users` (coleção) | admin: todos; usuário: só os seus (`<uid>_*`) | – (400) | – (400) |
+| `users/<uid>_<ws>` | admin ou dono | admin ou dono, só `set` (`update` → 400); `email` = e-mail do dono | admin ou dono |
 
 Outras regras:
+- **Cardápios dos usuários** (`users/`): cada usuário vê e edita só os seus; os admins veem e editam os de
+  todos (no seletor aparecem como "👤 e-mail · nome"). Como o admin abre um cardápio escrito por outra
+  pessoa e o frontend interpola ids e números sem escape, o servidor reconstrói o cardápio só com os
+  campos conhecidos (`sanitizeWorkspace`): ids `[A-Za-z0-9_-]`, números finitos, textos, unidades
+  `kg|l|un`; o resto é descartado. A coleção `clients` devolvida ao admin não inclui esses docs.
 - `value` de `set`/`update` precisa ser objeto JSON (não array/null). Tamanho máx. 2 MB serializado.
 - Comparação de e-mail sempre em minúsculas e sem espaços.
 - `set` em coleção, `update` em coleção, `del` em coleção → 400.

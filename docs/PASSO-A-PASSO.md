@@ -138,6 +138,13 @@ modelo. Para levar as suas alterações:
 
 ---
 
+## Quem vê o quê
+
+| Conta | O que vê e edita |
+|---|---|
+| **Usuário** (quem se cadastra pelo app) | Só o próprio cardápio ("Meu cardápio", criado no primeiro acesso) e os que criar com **+ Novo**. Os cardápios que um admin compartilhar com ele aparecem com 🔒, só para leitura. |
+| **Administrador** (e-mails em `ADMIN_EMAILS`) | O cardápio mestre e, no seletor do topo, o cardápio de cada usuário, marcado com 👤 e o e-mail do dono. O admin pode abrir e editar qualquer um. A alteração chega ao usuário na hora e não mexe no cardápio mestre. |
+
 ## Lançar nota fiscal: foto, XML ou PDF
 
 Na aba **Notas fiscais** (ou no botão **📷 Nota fiscal**), há três formas de lançar:
@@ -192,5 +199,11 @@ NODE_PATH="$(npm root -g)" npm run test:e2e
 ```
 
 (`NODE_PATH` faz o `require('playwright')` achar a instalação global; dispensável se já estiver definido.)
+
+Cardápio próprio de cada usuário e visão dos admins:
+
+```bash
+NODE_PATH="$(npm root -g)" node test/e2e/usuarios.mjs
+```
 
 Detalhes em `docs/REVISAO.md` (seção "Como rodar o e2e").

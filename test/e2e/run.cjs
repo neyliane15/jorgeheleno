@@ -93,7 +93,12 @@ function watchApi(page, who, bad) {
     const cli = await cctx.newPage();
     watchApi(cli, 'cliente', bad);
     await skipIntroAndLogin(cli, srv.url, CLIENT, true);
-    await cli.waitForFunction(() => /Cliente/.test(document.querySelector('#who').textContent) && /tempo real/.test(document.querySelector('#who').textContent), null, { timeout: T });
+    await cli.waitForFunction(() => /Usuário/.test(document.querySelector('#who').textContent) && /tempo real/.test(document.querySelector('#who').textContent), null, { timeout: T });
+    // o usuário começa no próprio cardápio; o compartilhado aparece no seletor com 🔒 (só leitura)
+    await cli.waitForFunction(() => [...document.querySelectorAll('#ws option')].some((o) => o.textContent.startsWith('🔒')), null, { timeout: T });
+    assert.ok((await cli.$$eval('#ws option', (o) => o.map((x) => x.textContent))).some((t) => t.includes('Meu cardápio')), 'usuário tem o próprio cardápio');
+    await cli.selectOption('#ws', await cli.$eval('#ws', (e) => [...e.options].find((o) => o.textContent.startsWith('🔒')).value));
+    assert.ok(await cli.evaluate(() => document.body.classList.contains('ro')), 'cardápio compartilhado é só leitura');
     const nDishes = Number(await cli.textContent('#b1'));
     assert.ok(nDishes > 0, 'cliente deveria ver pratos do cardápio compartilhado');
     await cli.click('.tab[data-v="v2"]');
